@@ -7,6 +7,8 @@
 
 #if defined( _WIN32 )
 	#include <windows.h>
+#else
+	#include <sys/stat.h>
 #endif
 
 namespace contour::diag
@@ -67,8 +69,22 @@ void createDirectories( const std::string& path )
 	}
 	CreateDirectoryA( path.c_str(), nullptr );
 #else
-	std::string command = "mkdir -p '" + path + "'";
-	(void)std::system( command.c_str() );
+	// mkdir(2) a component at a time, as the Windows branch does. v0.1.0 ran
+	// std::system( "mkdir -p '<path>'" ) from the first constructor: a shell
+	// spawned inside the host, ~8 ms where Arena wants microseconds, and a
+	// quote anywhere in the path -- an apostrophe in a home
+	// folder's name is enough -- closed the quoted word early, so the folder
+	// was never made and the log kept for "which shader would not compile" was
+	// never written. An existing directory is EEXIST, ignored.
+	// `cntest --diag` is the check.
+	std::string partial;
+	for( char c : path )
+	{
+		if( c == '/' && !partial.empty() )
+			(void)::mkdir( partial.c_str(), 0755 );
+		partial += c;
+	}
+	(void)::mkdir( path.c_str(), 0755 );
 #endif
 }
 

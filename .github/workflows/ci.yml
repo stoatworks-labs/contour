@@ -60,6 +60,12 @@ jobs:
         timeout-minutes: 10
         run: ./build/cntest --offline
 
+      - name: Constructor and log folder
+        # Alone, in a process of its own: it has to reach the log's set-up
+        # before anything else does. No GL.
+        timeout-minutes: 5
+        run: ./build/cntest --diag
+
       - name: Rendered
         # If the runner can make a software 4.1 context these run at 320x180,
         # the raster verify.sh also runs locally; if it cannot, --allow-no-gl
@@ -72,7 +78,7 @@ jobs:
         timeout-minutes: 25
         run: >
           ./build/cntest --count --spacing --width --hillshade --sea --index --flat
-          --audio --resize --negative --size 320x180 --allow-no-gl
+          --audio --resize --glstate --negative --size 320x180 --allow-no-gl
 
       - name: Controls
         # At 160x90 and two at a time, because a software rasteriser is slow

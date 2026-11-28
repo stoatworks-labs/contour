@@ -22,7 +22,10 @@
 #                   --detector  the sea's audio detector: primed, its gain,
 #                               its releases measured from its output, jumps
 #                   --clock     a six-day millisecond host clock drives the
-#                               sea as a fresh seconds one does
+#                               sea as a fresh seconds one does; a
+#                               millisecond clock voted in, as Resolume's
+#                               is, changes over from the wall clock in
+#                               one frame's step
 #                   --names     nothing a host will silently truncate
 #   physics       every rendering check, at TWO rasters: 320x180, which is
 #                 what CI renders at, and 1280x720. Each is measured out of
@@ -46,6 +49,15 @@
 #                 with no accelerated OpenGL. Its arithmetic is not the GPU's
 #                 (AGENTS.md, "Two compiles of one shader"), so a check that
 #                 holds only on this Mac's GPU fails here, not on main.
+#   host          what a host needs that no picture check sees:
+#                   --glstate   the host's GL state handed back as found, on
+#                               the GPU and the software renderer, and a
+#                               host's blending kept out of the picture
+#                   --diag      the constructor touches no disk; the log
+#                               folder is made with mkdir(2), quotes and all
+#                   --repeat 3  every frame drawn three times at one host
+#                               time (Resolume's preview, output and
+#                               thumbnails) is byte-identical to once
 #   pipe          the fleet's --pipe contract: whole frames only, a cue naming
 #                 no control refused, and exit 1 -- not a silent 0, not a
 #                 SIGPIPE 141 -- on a failed render or a closed stdout.
@@ -170,6 +182,44 @@ for check in count spacing width hillshade sea index flat audio resize negative;
 		printf '%s\n' "$out" | sed 's/^/      /'
 	fi
 done
+
+#---------------------------------------------------------------------------
+# What a host needs that no picture check sees. --glstate: v0.1.0 handed back
+# program 0, vertex array 0, unit 0 active and its own textures unbound, left
+# the clear colour at transparent black on every frame that allocated, and
+# drew with a host's blending (38 state items changed over InitGL and five
+# frames; 230,187 of 230,400 bytes differ under blending). --diag: v0.1.0's
+# constructor ran a shell to make the log folder (7.8 ms here), and a quote
+# in the path made the wrong folder. --repeat: Resolume draws each instant
+# two or more times with SetTime unmoved; the only state across frames, the
+# sea's drive, is stepped by elapsed time, so the picture must not change.
+# GPU only: the software renderer does not promise one program the same
+# bits on two draws (AGENTS.md).
+#---------------------------------------------------------------------------
+step "host"
+for args in "" "--software"; do
+	if out=$("$CNTEST" --glstate $args 2>&1); then
+		pass "cntest --glstate $args: $( printf '%s\n' "$out" | grep -E 'byte-identical' | sed -E 's/^glstate: //; s/  ok$//' )"
+	else
+		fail "cntest --glstate $args"
+		printf '%s\n' "$out" | grep -E 'FAIL' | sed 's/^/      /'
+	fi
+done
+if out=$("$CNTEST" --diag 2>&1); then
+	pass "cntest --diag: $( printf '%s\n' "$out" | grep -E '^diag: the first' | sed 's/^diag: //' )"
+else
+	fail "cntest --diag"
+	printf '%s\n' "$out" | sed 's/^/      /'
+fi
+rep=$( mktemp -d )
+"$CNTEST" --out "$rep/once.png" --size 320x180 --frames 40 >/dev/null 2>&1
+"$CNTEST" --out "$rep/thrice.png" --size 320x180 --frames 40 --repeat 3 >/dev/null 2>&1
+if [ -s "$rep/once.png" ] && cmp -s "$rep/once.png" "$rep/thrice.png"; then
+	pass "40 frames of the card each drawn three times at one host time: byte-identical to once"
+else
+	fail "40 frames drawn three times at one host time differ from once -- something steps per draw, not per second"
+fi
+rm -rf "$rep"
 
 #---------------------------------------------------------------------------
 # --pipe, in the fleet's frame format.
@@ -304,6 +354,22 @@ if [ "$(uname)" = "Darwin" ] && [ -d "$BUNDLE" ]; then
 	else
 		printf '   skipped: oxbow not built at %s\n' "$OXBOW"
 	fi
+fi
+
+# ---------------------------------------------------------------------------
+# Arena presets: the XML compiled into the plugin (presets/arena/**.xml) must be
+# what presets/arena.json says, built by the fleet kit in
+# stoatworks-backend/resolume-presets. The kit lives outside this repo, so a
+# machine without the backend checkout skips the check.
+# ---------------------------------------------------------------------------
+step "Arena presets"
+KIT="${ARENA_PRESETS_KIT:-$HOME/Projects/infrastructure/stoatworks-backend/resolume-presets/arena_presets.py}"
+if [[ ! -f "$KIT" ]]; then
+	printf '   skipped: no kit at %s -- presets/arena/**.xml is UNCHECKED\n' "$KIT"
+elif python3 "$KIT" build . --check >/dev/null 2>&1; then
+	pass "presets/arena/**.xml agrees with presets/arena.json"
+else
+	fail "presets/arena/**.xml is stale: run $KIT build ."
 fi
 
 printf '\n'

@@ -20,6 +20,17 @@
 	million ms, where a float resolves ~0.03 s. So the clock is kept as an
 	origin and an offset in double, and nothing absolute reaches a shader.
 
+	**The switch from the wall clock to the host's is not a jump either way.**
+	Until the unit is settled the clock runs on the wall clock; the frame it
+	is settled on steps by the host's own delta in the unit just decided,
+	and the clock goes on from the host's time. v0.1.0 took that frame's step
+	ACROSS the two clocks -- the host's time scaled, less the wall clock's --
+	which is not a duration at all: anything up to half a second of it was
+	believed, so the sea's release jumped by up to half a second, and
+	anything else was a "jump" that re-primed the detector mid-surge.
+	`cntest --clock` votes a Resolume-like millisecond clock in against a
+	stated wall clock and holds every step to the frame's.
+
 	**A scrub, a loop or a stall is not a frame.** A delta that is backwards or
 	longer than half a second steps the clock one nominal frame and reports
 	`Jumped()`, and the audio detector re-primes on it rather than reading the
@@ -38,6 +49,14 @@ public:
 	void SetScaleForTest( double scale )
 	{
 		clockScale = scale;
+	}
+
+	/// The offline --clock check states the wall clock rather than reading
+	/// one, so the voting can be driven frame by frame. Negative, the default
+	/// and the plugin's only mode, reads the steady clock.
+	void SetWallForTest( double seconds )
+	{
+		wallForTest = seconds;
 	}
 
 	/// The offline --clock check's negative control: keep the arithmetic in
@@ -91,6 +110,7 @@ private:
 	double now        = 0.0;
 	bool jumped       = false;
 	bool useFloat     = false;
+	double wallForTest = -1.0;
 };
 
 } // namespace contour

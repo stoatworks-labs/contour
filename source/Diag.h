@@ -35,7 +35,10 @@
 namespace contour::diag
 {
 
-/// Open the log file and record the plugin build, once per process.
+/// Make the log folder, name the log file and record the plugin build, once
+/// per process. Called from InitGL, never from the constructor: Arena 7.29
+/// builds one instance while it deinitialises another on a different
+/// thread, so a constructor must take microseconds and touch no disk.
 void init();
 
 void info( const std::string& message );

@@ -1,5 +1,7 @@
 #include "Contour.h"
 
+#include "ArenaPresets.h"
+
 #include "Controls.h"
 #include "Diag.h"
 #include "Shaders.h"
@@ -51,9 +53,123 @@ const char* const kBandNames[]      = { "Full Range", "Bass", "Mid", "Treble" };
 constexpr GLint kHeightFormat = GL_R32F;
 
 constexpr double kPi = 3.14159265358979323846;
+
+/// The host's GL state, saved on the way in and put back on the way out,
+/// whichever way out it is.
+///
+/// Every ffglex `Scoped*` binding clears to 0 on exit rather than restoring
+/// what it found, so v0.1.0 handed the host back program 0, vertex array 0,
+/// array buffer 0, texture 0 on units 0 and 1 and unit 0 active, whatever the
+/// host had bound; and on every frame that allocated (the first, and every
+/// resize) `PassBuffer::Clear` left the clear colour at transparent black. A
+/// host that keeps any of those across a plugin call finds them gone. And it
+/// drew its passes with whatever blending, scissor, depth test and culling it
+/// was handed: with a host's blending left on, the passes blended into last
+/// frame's elevation and the map onto the host's frame, as far off as the
+/// host's blend function made them.
+///
+/// So: everything this plugin can change is read here and restored in the
+/// destructor, and blending, scissor, depth test and culling are off while
+/// it draws. Capturing leaves unit 0 active, so every allocation -- which
+/// binds on the active unit -- lands on unit 0, never the host's. Two units,
+/// because that is all the map binds, and two interleaved scoped pairs unwind
+/// correctly. `cntest --glstate` is the check.
+class HostGLState
+{
+public:
+	HostGLState()
+	{
+		glGetIntegerv( GL_DRAW_FRAMEBUFFER_BINDING, &drawFramebuffer );
+		glGetIntegerv( GL_READ_FRAMEBUFFER_BINDING, &readFramebuffer );
+		glGetIntegerv( GL_VIEWPORT, viewport );
+		glGetIntegerv( GL_CURRENT_PROGRAM, &program );
+		glGetIntegerv( GL_VERTEX_ARRAY_BINDING, &vertexArray );
+		glGetIntegerv( GL_ARRAY_BUFFER_BINDING, &arrayBuffer );
+		glGetIntegerv( GL_ACTIVE_TEXTURE, &activeUnit );
+		for( int unit = 0; unit < kUnits; ++unit )
+		{
+			glActiveTexture( static_cast< GLenum >( GL_TEXTURE0 + unit ) );
+			glGetIntegerv( GL_TEXTURE_BINDING_2D, &texture[ unit ] );
+		}
+		glGetFloatv( GL_COLOR_CLEAR_VALUE, clearColour );
+		blend   = glIsEnabled( GL_BLEND );
+		scissor = glIsEnabled( GL_SCISSOR_TEST );
+		depth   = glIsEnabled( GL_DEPTH_TEST );
+		cull    = glIsEnabled( GL_CULL_FACE );
+
+		glDisable( GL_BLEND );
+		glDisable( GL_SCISSOR_TEST );
+		glDisable( GL_DEPTH_TEST );
+		glDisable( GL_CULL_FACE );
+		glActiveTexture( GL_TEXTURE0 );
+	}
+
+	~HostGLState()
+	{
+		glBindVertexArray( static_cast< GLuint >( vertexArray ) );
+		glBindBuffer( GL_ARRAY_BUFFER, static_cast< GLuint >( arrayBuffer ) );
+		glUseProgram( static_cast< GLuint >( program ) );
+		for( int unit = kUnits - 1; unit >= 0; --unit )
+		{
+			glActiveTexture( static_cast< GLenum >( GL_TEXTURE0 + unit ) );
+			glBindTexture( GL_TEXTURE_2D, static_cast< GLuint >( texture[ unit ] ) );
+		}
+		glActiveTexture( static_cast< GLenum >( activeUnit ) );
+		glBindFramebuffer( GL_DRAW_FRAMEBUFFER, static_cast< GLuint >( drawFramebuffer ) );
+		glBindFramebuffer( GL_READ_FRAMEBUFFER, static_cast< GLuint >( readFramebuffer ) );
+		glViewport( viewport[ 0 ], viewport[ 1 ], viewport[ 2 ], viewport[ 3 ] );
+		glClearColor( clearColour[ 0 ], clearColour[ 1 ], clearColour[ 2 ], clearColour[ 3 ] );
+		setEnabled( GL_BLEND, blend );
+		setEnabled( GL_SCISSOR_TEST, scissor );
+		setEnabled( GL_DEPTH_TEST, depth );
+		setEnabled( GL_CULL_FACE, cull );
+	}
+
+	HostGLState( const HostGLState& )            = delete;
+	HostGLState& operator=( const HostGLState& ) = delete;
+
+	/// The host's viewport, which the map draws into.
+	GLint viewport[ 4 ] = { 0, 0, 0, 0 };
+
+private:
+	static constexpr int kUnits = 2;
+
+	static void setEnabled( GLenum capability, GLboolean on )
+	{
+		if( on )
+			glEnable( capability );
+		else
+			glDisable( capability );
+	}
+
+	GLint drawFramebuffer    = 0;
+	GLint readFramebuffer    = 0;
+	GLint program            = 0;
+	GLint vertexArray        = 0;
+	GLint arrayBuffer        = 0;
+	GLint activeUnit         = GL_TEXTURE0;
+	GLint texture[ kUnits ]  = {};
+	GLfloat clearColour[ 4 ] = {};
+	GLboolean blend          = GL_FALSE;
+	GLboolean scissor        = GL_FALSE;
+	GLboolean depth          = GL_FALSE;
+	GLboolean cull           = GL_FALSE;
+};
 } // namespace
 
 //---------------------------------------------------------------------------
+namespace
+{
+// The preset installer logs once, from the first constructor in Resolume, which
+// can come before InitGL has opened the log: open it here (idempotent, and
+// mkdir(2) rather than a shell) rather than lose the line.
+void presetLog( const std::string& message )
+{
+	contour::diag::init();
+	contour::diag::info( message );
+}
+} // namespace
+
 Contour::Contour()
 {
 	SetMinInputs( 1 );
@@ -190,13 +306,23 @@ Contour::Contour()
 	for( FFUInt32 i = PT_ABOUT_FIRST; i < PT_COUNT; ++i )
 		SetParamGroup( i, "About" );
 
+	//Nothing on disk here: the log folder is made in InitGL (see Diag.h).
 	FFGLLog::LogToHost( "Created Contour effect" );
-	diag::init();
+
+	// Resolume's own preset menu: write the bundled presets into its preset
+	// folder before Arena reads it. Once per process; nothing outside Resolume.
+	stoatworks::arena_presets::installBundled( &presetLog );
 }
 
 //---------------------------------------------------------------------------
 FFResult Contour::InitGL( const FFGLViewportStruct* vp )
 {
+	diag::init();
+
+	//Compiling, and the quad's set-up under scoped bindings that hand back
+	//zeros, change the host's state. See HostGLState.
+	const HostGLState host;
+
 	diag::info( std::string( "GL vendor=" ) + glStringOrUnknown( GL_VENDOR ) + " renderer=" + glStringOrUnknown( GL_RENDERER )
 	            + " version=" + glStringOrUnknown( GL_VERSION ) );
 
@@ -313,10 +439,11 @@ FFResult Contour::ProcessOpenGL( ProcessOpenGLStruct* pGL )
 	if( picture.Width == 0 || picture.Height == 0 )
 		return FF_FAIL;
 
-	//The host's viewport, before anything of ours changes it:
-	//ScopedFBOBinding restores the framebuffer binding and only that.
-	GLint hostViewport[ 4 ] = { 0, 0, 0, 0 };
-	glGetIntegerv( GL_VIEWPORT, hostViewport );
+	//The host's state, before anything of ours changes it -- its viewport
+	//among it, which the map draws into: ScopedFBOBinding restores the
+	//framebuffer binding and only that.
+	const HostGLState host;
+	const GLint* hostViewport = host.viewport;
 
 	clock.SetFloatForTest( ( perturb & perturb::kClockFloat ) != 0 );
 	clock.Update( hostTime );
@@ -464,6 +591,7 @@ std::vector< float > Contour::ElevationForTest( int& w, int& h ) const
 //---------------------------------------------------------------------------
 FFResult Contour::DeInitGL()
 {
+	const HostGLState host;
 	heightShader.FreeGLResources();
 	blurShader.FreeGLResources();
 	mapShader.FreeGLResources();

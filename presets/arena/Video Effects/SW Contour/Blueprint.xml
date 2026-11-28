@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<Preset name="Blueprint" uniqueId="CN01" className="SW Contour">
+  <versionInfo name="Resolume Arena" majorVersion="7" minorVersion="29" microVersion="0" revision="33052"/>
+  <RenderPass name="SW Contour" type="DryWetEffect" uniqueTypeId="CN01" uniqueId="8969445938264" baseType="DryWetEffect">
+    <Params name="Params">
+    </Params>
+    <RenderPass name="SW Contour" type="FFGLEffect" uniqueTypeId="CN01" uniqueId="7663001982524" baseType="Effect" dwType="Effect">
+      <Params name="Params">
+        <ParamRange name="Height Scale" T="DOUBLE" default="0.5" value="0.5">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Smooth" T="DOUBLE" default="0.5" value="0.5">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Interval" T="DOUBLE" default="0.44999998807907104" value="0.45">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Index Every" T="DOUBLE" default="5" value="5">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Line Width" T="DOUBLE" default="0.30000001192092896" value="0.25">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Index Width" T="DOUBLE" default="0.4000000059604645" value="0.35">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Line Colour" T="DOUBLE" default="0.44999998807907104" value="0.92">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Line_Green" T="DOUBLE" default="0.2800000011920929" value="0.96">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Line_Blue" T="DOUBLE" default="0.15000000596046448" value="1">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <Param name="Contours On" T="BOOL" default="1" value="1"/>
+        <ParamRange name="Hillshade" T="DOUBLE" default="0.6000000238418579" value="0">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Azimuth" T="DOUBLE" default="0.875" value="0.875">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Altitude" T="DOUBLE" default="0.5" value="0.5">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Z Factor" T="DOUBLE" default="0.5" value="0.5">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamChoice name="Tint Mode" T="FLOAT" default="0" value="2" storeChoices="0"/>
+        <ParamRange name="Tint Strength" T="DOUBLE" default="0.6000000238418579" value="0.6">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Sea Level" T="DOUBLE" default="0.05000000074505806" value="0">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Audio Rise" T="DOUBLE" default="0.5" value="0">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Water Colour" T="DOUBLE" default="0.550000011920929" value="0.55">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Water_Green" T="DOUBLE" default="0.7400000095367432" value="0.74">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Water_Blue" T="DOUBLE" default="0.8799999952316284" value="0.88">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Shore Width" T="DOUBLE" default="0.25" value="0">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamChoice name="Audio Mode" T="FLOAT" default="1" value="1" storeChoices="0"/>
+        <ParamRange name="Paper Colour" T="DOUBLE" default="0.9599999785423279" value="0.09">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Paper_Green" T="DOUBLE" default="0.9399999976158142" value="0.26">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Paper_Blue" T="DOUBLE" default="0.8799999952316284" value="0.52">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+      </Params>
+      <FFGLPlugin name="FFGLPlugin" uniqueId="CN01"/>
+    </RenderPass>
+  </RenderPass>
+</Preset>

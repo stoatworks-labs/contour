@@ -1,0 +1,279 @@
+{
+  "SW Contour": {
+    "uid": "CN01",
+    "kind": "effect",
+    "harvested_from": "Arena 7.29.0",
+    "params": [
+      {
+        "name": "Opacity",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 1.0,
+        "drywet": true
+      },
+      {
+        "name": "Height Source",
+        "type": "choice",
+        "options": [
+          "Luma",
+          "Red",
+          "Green",
+          "Blue",
+          "Alpha"
+        ],
+        "default": "Luma",
+        "values": [
+          0.0,
+          1.0,
+          2.0,
+          3.0,
+          4.0
+        ],
+        "default_value": 0.0
+      },
+      {
+        "name": "Height Scale",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.5
+      },
+      {
+        "name": "Invert",
+        "type": "bool",
+        "default": false
+      },
+      {
+        "name": "Smooth",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.5
+      },
+      {
+        "name": "Interval",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.44999998807907104
+      },
+      {
+        "name": "Index Every",
+        "type": "range",
+        "min": 2.0,
+        "max": 10.0,
+        "default": 5.0
+      },
+      {
+        "name": "Line Width",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.30000001192092896
+      },
+      {
+        "name": "Index Width",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.4000000059604645
+      },
+      {
+        "name": "Line Colour",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.44999998807907104
+      },
+      {
+        "name": "Line_Green",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.2800000011920929
+      },
+      {
+        "name": "Line_Blue",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.15000000596046448
+      },
+      {
+        "name": "Contours On",
+        "type": "bool",
+        "default": true
+      },
+      {
+        "name": "Hillshade",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.6000000238418579
+      },
+      {
+        "name": "Azimuth",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.875
+      },
+      {
+        "name": "Altitude",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.5
+      },
+      {
+        "name": "Z Factor",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.5
+      },
+      {
+        "name": "Tint Mode",
+        "type": "choice",
+        "options": [
+          "Classic",
+          "Mono",
+          "Off"
+        ],
+        "default": "Classic",
+        "values": [
+          0.0,
+          1.0,
+          2.0
+        ],
+        "default_value": 0.0
+      },
+      {
+        "name": "Tint Strength",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.6000000238418579
+      },
+      {
+        "name": "Sea Level",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.05000000074505806
+      },
+      {
+        "name": "Audio Rise",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.5
+      },
+      {
+        "name": "Water Colour",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.550000011920929
+      },
+      {
+        "name": "Water_Green",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.7400000095367432
+      },
+      {
+        "name": "Water_Blue",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.8799999952316284
+      },
+      {
+        "name": "Shore Width",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.25
+      },
+      {
+        "name": "Audio",
+        "type": "choice",
+        "options": [
+          "Local",
+          "Composition",
+          "External"
+        ],
+        "default": "Composition",
+        "values": [
+          2.0,
+          0.0,
+          1.0
+        ],
+        "default_value": 0.0
+      },
+      {
+        "name": "Audio Mode",
+        "type": "choice",
+        "options": [
+          "Level",
+          "Onset"
+        ],
+        "default": "Onset",
+        "values": [
+          0.0,
+          1.0
+        ],
+        "default_value": 1.0
+      },
+      {
+        "name": "Audio Band",
+        "type": "choice",
+        "options": [
+          "Full Range",
+          "Bass",
+          "Mid",
+          "Treble"
+        ],
+        "default": "Bass",
+        "values": [
+          0.0,
+          1.0,
+          2.0,
+          3.0
+        ],
+        "default_value": 1.0
+      },
+      {
+        "name": "Paper Colour",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.9599999785423279
+      },
+      {
+        "name": "Paper_Green",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.9399999976158142
+      },
+      {
+        "name": "Paper_Blue",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.8799999952316284
+      },
+      {
+        "name": "Mix",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 1.0
+      }
+    ]
+  }
+}
