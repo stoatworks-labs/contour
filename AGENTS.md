@@ -15,7 +15,7 @@ universal macOS `.bundle` and a Windows `.dll`. MIT. Public at
 host's GL state back as found, steps the clock's change-over by the host's own delta,
 keeps the constructor off the disk, and carries six Arena-native presets. On macOS,
 Resolume has only checked those presets (Arena 7.29); on Windows, v0.1.0's CI build
-passed the fleet Arena gate, and v0.1.1 on Windows: WINDOWS_PENDING.
+passed the fleet Arena gate, and v0.1.1 on Windows: the same gate passed with this release's build (Arena 7.27.1, software rendering): it loads and draws, all 37 controls match, 28 move the picture, the four audio controls were skipped again, and all 6 presets are listed and recall exactly.
 
 Built 2026-09-23 in one session from the fleet's templates and
 `specs/SPEC-contour.md` (with `BRIEF.md` and `BRIEF-ADDENDUM.md`): standards for the
@@ -525,7 +525,7 @@ step.
   with raster (see the guard).
 - **Windows has only met Arena on software rendering**: v0.1.0's CI build in the
   fleet gate on win-lab (Arena 7.27.1, llvmpipe). See the README's status. v0.1.1 on
-  Windows: WINDOWS_PENDING.
+  Windows: the same gate passed with this release's build (Arena 7.27.1, software rendering): it loads and draws, all 37 controls match, 28 move the picture, the four audio controls were skipped again, and all 6 presets are listed and recall exactly.
 - **Not verified at 4K**, only benchmarked there.
 - **No OpenFX port.** Not required for 0.1.0. The browser demo has no audio, so
   its sea never rises; see *The browser demo*.

@@ -9,7 +9,7 @@
 > exactly through Arena's REST API, and each was drawn there as a still, never watched moving.
 > Otherwise on macOS it's loaded by [oxbow](https://github.com/stoatworks-labs/oxbow), which is
 > a proper FFGL host but isn't Resolume. On Windows, v0.1.0 passed the fleet Arena gate; v0.1.1
-> on Windows: WINDOWS_PENDING. The full rundown is under [Status](#status).
+> on Windows: the same gate passed with this release's build (Arena 7.27.1, software rendering): it loads and draws, all 37 controls match, 28 move the picture, the four audio controls were skipped again, and all 6 presets are listed and recall exactly. The full rundown is under [Status](#status).
 
 Your footage as a topographic map: an FFGL effect for [Resolume](https://resolume.com) Arena
 and Avenue that reads the picture's brightness as ground height and draws it the way a survey
@@ -206,7 +206,7 @@ as `SW Contour` / `CN01` / effect, all 37 host controls match the declaration, e
 control but the four audio ones moves the picture, it renders and Arena's log stays
 clean. The audio controls were skipped, because win-lab doesn't have a sound device.
 Software rendering tells you nothing about a GPU or about speed. v0.1.1 on Windows:
-WINDOWS_PENDING.
+the same gate passed with this release's build (Arena 7.27.1, software rendering): it loads and draws, all 37 controls match, 28 move the picture, the four audio controls were skipped again, and all 6 presets are listed and recall exactly.
 
 There's no OpenFX port, and no Preset control of its own: the six presets are in Resolume's
 own menu only.

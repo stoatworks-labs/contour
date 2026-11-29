@@ -35,7 +35,7 @@ turns the hollow into a lake.*
 > control matching what the plugin declares. That was on software rendering, so it says nothing
 > about a GPU. The four audio controls couldn't be tested there, because that machine has no
 > sound device; every other control was shown moving the picture. v0.1.1 on Windows:
-> WINDOWS_PENDING.
+> the same gate passed with this release's build (Arena 7.27.1, software rendering): it loads and draws, all 37 controls match, 28 move the picture, the four audio controls were skipped again, and all 6 presets are listed and recall exactly.
 > Try it on a spare layer before you put it in a show.
 >
 > This codebase was created with AI assistance, directed and reviewed by a human author.
@@ -464,7 +464,7 @@ no log was written at all; now it is.
 
 - **On macOS, Resolume has only checked the presets** (Arena 7.29: listed, recalled exactly, and
   drawn as stills), and on Windows only the fleet's Arena gate has driven the controls in a host,
-  for v0.1.0. v0.1.1 on Windows: WINDOWS_PENDING. How the eight groups, the four dropdowns,
+  for v0.1.0. v0.1.1 on Windows: the same gate passed with this release's build (Arena 7.27.1, software rendering): it loads and draws, all 37 controls match, 28 move the picture, the four audio controls were skipped again, and all 6 presets are listed and recall exactly. How the eight groups, the four dropdowns,
   Index Every, the colour triples and the audio picker present in the inspector is untested.
 - **Only seen on Resolume's demo clips.** Apart from synthetic terrain, the only footage through
   it is Resolume's 33 bundled demo clips, in the offline harness, for the release video and to
