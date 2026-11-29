@@ -11,8 +11,11 @@ tell anybody this works.
 Luma read as elevation and drawn as a topographic map, as an FFGL 2.1 effect (`CN01`,
 shown as `SW Contour`) for Resolume Arena and Avenue. C++17 + GLSL 4.10, CMake,
 universal macOS `.bundle` and a Windows `.dll`. MIT. Public at
-`github.com/stoatworks-labs/contour`, released at v0.1.0 on 2026-09-24. Never loaded
-into Resolume on macOS; on Windows, v0.1.0's CI build passed the fleet Arena gate.
+`github.com/stoatworks-labs/contour`, released at v0.1.0 on 2026-09-24. v0.1.1 hands the
+host's GL state back as found, steps the clock's change-over by the host's own delta,
+keeps the constructor off the disk, and carries six Arena-native presets. On macOS,
+Resolume has only checked those presets (Arena 7.29); on Windows, v0.1.0's CI build
+passed the fleet Arena gate, and v0.1.1 on Windows: WINDOWS_PENDING.
 
 Built 2026-09-23 in one session from the fleet's templates and
 `specs/SPEC-contour.md` (with `BRIEF.md` and `BRIEF-ADDENDUM.md`): standards for the
@@ -116,13 +119,15 @@ fade at 4K. Smooth is in pixels too, so raising it compensates. See Open questio
 
 | File | What it is |
 | --- | --- |
-| `source/Contour.{h,cpp}` | The plugin: parameters, buffers, the three passes, the uniforms, the test hooks. |
+| `source/Contour.{h,cpp}` | The plugin: parameters, buffers, the three passes, the uniforms, the test hooks, and `HostGLState` (v0.1.1), the guard that hands the host its GL state back. |
 | `source/Shaders.{h,cpp}` | Four shaders: vertex, height, blur (one axis), map. |
 | `source/Controls.{h,cpp}` | 0..1 host parameters to elevation, pixels and degrees; the guard; the perturbation bits. |
 | `source/Audio.{h,cpp}` | `SeaDrive`: 64 bins to one number, Level or Onset, primed. No GL. |
-| `source/Clock.{h,cpp}` | standards' clock: unit voting, origin + offset in double, jumps flagged. |
+| `source/Clock.{h,cpp}` | standards' clock: unit voting, origin + offset in double, jumps flagged; the change-over frame steps by the host's own delta (v0.1.1); `SetWallForTest` lets `--clock` drive the vote. |
 | `source/PassBuffer.*` | tinsel's FFGLFBO with the leak fixed. |
-| `source/Diag.{h,cpp}` | A log file, for the shader that will not compile. |
+| `source/Diag.{h,cpp}` | A log file, for the shader that will not compile. Set up from InitGL, never the constructor; the folder made with mkdir(2) (v0.1.1). |
+| `source/ArenaPresets.{h,cpp}`, `cmake/ArenaPresets.cmake` | The fleet's Arena-preset installer and the CMake that compiles `presets/arena/**.xml` in. Vendored from stoatworks-backend/resolume-presets by its `sync.sh`; edit the master. |
+| `presets/arena.json`, `presets/arena-schema.json`, `presets/arena/` | The six presets by hand, Arena's own description of the controls (harvested), and the XML the kit builds from the two. See *Arena-native presets*. |
 | `tools/cntest/` | The offline harness: renders, measures, benchmarks, pipes, dumps shaders. |
 | `tools/check-shaders.sh` | glslc on the dumped shaders; verify.sh and CI both call it. |
 | `tools/sweep.py` | No control is silently dead. |
@@ -230,10 +235,49 @@ freedom GLSL leaves the map's arithmetic wherever both drew from the same elevat
 both derived at the check — and `verify.sh` runs every rendered check at 320×180 on the
 software renderer, so a check that holds only on this Mac's GPU fails here, not on main.
 
+### ☠️ The scoped helpers handed the host back zeros (v0.1.0)
+
+Every `ffglex::Scoped*` clears to 0 on exit, so v0.1.0 handed the host back program 0,
+vertex array 0, array buffer 0, units 0 and 1 unbound and unit 0 active, whatever the host
+had bound, and left the clear colour at transparent black on every frame that allocated.
+It also drew with whatever blending, scissor, depth test and culling it was handed. Under
+a host's blending, 230,187 of 230,400 bytes of the picture were wrong. `HostGLState`
+(Contour.cpp) now saves all of it in InitGL, ProcessOpenGL and DeInitGL, puts it back on
+the way out, and turns those four off while the passes draw. `cntest --glstate` is the
+check, on the GPU and the software renderer.
+
+One part of it bit on its own: **allocations bind on the active unit.** With the host's
+unit 3 active, the first frame's `Ensure()` bound and then cleared unit 3, which was the
+host's texture. The guard makes unit 0 active before anything else runs.
+
+### ☠️ The clock's change-over stepped across two clocks (v0.1.0)
+
+Until the unit vote settles (frame 4) the clock runs on the wall clock; then it runs on the
+host's. v0.1.0 took the change-over frame's step **across** the two: a host clock a
+quarter of a second ahead of the wall clock made a 0.267 s frame, and the sea's drive was
+off by 0.24. Anything over half a second counted as a jump and re-primed the detector, and
+Resolume's clock, at about 499 million ms, is always that far from the wall clock, so the
+surge dropped to nothing. The change-over frame now steps by the host's own delta.
+`--clock` drives the vote through `Clock::SetWallForTest` at both origins.
+
+### ☠️ The constructor must take microseconds and touch no disk
+
+Arena 7.29 builds one instance while it deinitialises another on a different thread.
+v0.1.0's first constructor called `diag::init()`, which ran
+`std::system( "mkdir -p '<path>'" )`: 7.8 ms, and a quote in the path made the wrong
+folder, so no log was written. The folder is now made with `mkdir(2)` and `diag::init()`
+runs in InitGL. `cntest --diag` checks it and **must run alone**: the log is set up once
+per process, so it has to be the first thing in its process to reach that set-up. The one
+disk write a constructor makes is by design: inside Arena or Avenue, the first one in a
+process writes the bundled presets (`installBundled`): the SDK builds a prototype instance
+when the plugin loads, before Arena lists its presets, and that is the only moment early
+enough. `presetLog` opens the log for that itself.
+
 ### Inherited from the fleet, and all still true here
 
 `ScopedFBOBinding` does not restore the viewport (the host's is captured first and
-restored before the map, with the host's FBO bound explicitly); every `ffglex::Scoped*`
+restored before the map, with the host's FBO bound explicitly, and since v0.1.1
+`HostGLState` hands back the rest); every `ffglex::Scoped*`
 clears to 0 on exit, so every `Ensure()` happens before anything binds a texture;
 `FFGLFBO::Release()` leaks the colour texture, which is why `PassBuffer::Destroy()`
 deletes it first; `SetParamInfo` clamps a STANDARD default into 0..1; an option's range
@@ -284,7 +328,10 @@ computed elevations, and `pow` anywhere in a check's path.
 | `--resize` | the drive through a resize; the elevation the frame after it drew from, then the frame, against a fresh instance | drive exactly 0; the elevation's size exact and its texels within 4 (2R + 1) ulp(h_max) = 3.1e-6 (each blur pass, in any order, fused or not, is within 2R + 1 ulp of exact); the frame within 2.4e-5 — GLSL's freedom in a / b, inversesqrt and whether a mix is fused, carried through the slope, the strokes' coverage, the fade and the hillshade, term by term at the check — at every pixel whose five elevation reads are identical, with the steepest ground keeping a level's midpoint blank and index lines the plain lines' width | resizes to 1.5 W + 1 × 0.75 H + 1, a different aspect, at any raster; Z H \|g\|max, and so the tolerance, is the same at both verify rasters |
 | `--controls` | ten mappings at 21 points, the guard, the defaults | 1e-12 relative (two statements of one definition in double); the defaults exact | none (no GL) |
 | `--detector` | SeaDrive: primed, saturation, the releases | the Onset release τ from two late frames' ratio, to τ 2⁻²³ / \|ln r\| (the drive is a float); Level to 1e-6 | none (no GL) |
-| `--clock` | a six-day millisecond clock against a fresh seconds one, 3,000 frames | 1e-3: a double at 1.02e9 s resolves 1.2e-7 s, 2.4e-6 relative per release factor, compounded over the stimulus's runs; a float clock resolves 64 s and misses by 0.31 | none (no GL) |
+| `--clock` | a six-day millisecond clock against a fresh seconds one, 3,000 frames; and (v0.1.1) a millisecond clock voted in against a stated wall clock, a quarter-second ahead and at Resolume's ~499M ms origin, 120 frames, with the music hitting two frames before the vote settles | 1e-3: a double at 1.02e9 s resolves 1.2e-7 s, 2.4e-6 relative per release factor, compounded over the stimulus's runs; a float clock resolves 64 s and misses by 0.31. The voted case: the unit 0.001, every step one frame to 1e-9 s, no jump, and the drive within 1e-6 of a declared seconds clock's (a double at 5e5 s resolves ~1e-10 s, so 1e-6 is all float). v0.1.0: a 0.267 s step and the sea off by 0.24, and a false jump with the sea off by 1.0 | none (no GL) |
+| `--diag` | the first constructor's time and what it left on disk; InitGL's log folder under a path with a quote in it | **exact**: nothing created by the constructor; the folder made and the probe line in the log. The constructor's time is reported, not asserted (a time is the machine's): 35–68 µs here; v0.1.0 7,813 µs, a stray folder, and no log | none (no GL); alone in its process |
+| `--glstate` | every item of a far-from-default host state after InitGL, five frames (Smooth 0, again, Smooth back up, an input resize, again) and DeInitGL; then three frames under the host's blending against three under a clean state | **exact**: each item equal to what was set; the pictures byte-identical. v0.1.0: 38 items changed, 230,187 of 230,400 bytes | none; run on the GPU and the software renderer, at 320×180 in verify |
+| `--repeat 3` (verify) | 40 frames of the card, each drawn three times at one host time, against the same 40 once | **byte-identical** PNGs: `SeaDrive` steps by elapsed time, so a draw with none passed changes nothing. A guard, not a fix: with a per-call dt patched in, the two differ | 320×180, GPU only (the software renderer does not promise one program the same bits twice) |
 
 What might still differ on another rasteriser: a driver whose `smoothstep` is not
 exactly 0 below its first edge would put ink on the flat plateau (the spec's formula
@@ -374,7 +421,8 @@ uncommitted beside it, and was committed next as 833133c. Shaders.cpp was revert
   on typical dark footage; the checks set their own sea level and did not move.)
 - **Paper and Mix**: the map is opaque on paper; Mix < 1 blends it over the clip.
 - **No factory presets, no OpenFX** — not in the spec for 0.1.0. The browser demo
-  came after the release; see *The browser demo*.
+  came after the release; see *The browser demo*. v0.1.1 added six presets to Resolume's
+  own menu, still with no Preset control; see *Arena-native presets*.
 - **`--pipe` feeds no spectrum**; `--out` and the sweep feed the card's own.
 - **The FFGL submodule is dissociated** (repacked, alternates removed) rather than
   borrowing tinsel's object store through `--reference`.
@@ -437,11 +485,34 @@ by hand.
   | 1920×1080 | 0.29 | 1.8% | 0.73 |
   | 3840×2160 | 1.28 | 7.7% | 2.90 |
 
+### Added for v0.1.1, on macOS
+
+`tools/verify.sh` passes against the v0.1.1 code, with its new host step and Arena presets
+step.
+
+- **GL state.** `--glstate`: 0 items changed (v0.1.0: 38) and 0 bytes different under the
+  host's blending (v0.1.0: 230,187 of 230,400), on the GPU and the software renderer.
+- **The constructor.** `--diag`: 35–68 µs, nothing on disk; the quoted folder made and
+  logged (v0.1.0: 7,813 µs, a stray folder, no log).
+- **The clock's change-over.** A quarter-second ahead: a 0.0167 s step, the sea off by 0
+  (v0.1.0: 0.2667 s, off by 0.24). At Resolume's origin: 0 jumps, off by 0 (v0.1.0: one
+  false jump, off by 1.0). `--offline` is now 14 checks.
+- **Repeat draws.** 40 frames drawn three times at one host time, byte-identical to once.
+- **The opaque picture is unchanged**: old and new code render byte-identical at three
+  sizes and settings.
+- **Arena presets.** The plugin was loaded in Arena 7.29 on macOS; every preset is listed
+  under SW Contour, and adding the effect with each one gives exactly the values
+  `presets/arena.json` asks for, read back through Arena's REST API
+  (`arena_presets.py check`). Each was drawn in Arena as a still (`arena_presets.py
+  shots`); none was checked moving.
+
 ### Assumed, or not done
 
-- ☠️ **Never loaded into Resolume on macOS.** On macOS everything was compiled,
-  rendered and measured offline against the real plugin class in a headless CGL
-  context, plus an `oxbow` load. Windows is below.
+- ☠️ **On macOS, Resolume has only checked the presets.** That check sets values and
+  reads them back, and the stills show each preset once, standing still; nothing about
+  the picture, the clock or the audio was measured in Arena.
+  Everything else on macOS was compiled, rendered and measured offline against the real
+  plugin class in a headless CGL context, plus an `oxbow` load. Windows is below.
 - **Only seen on Resolume's demo clips.** Apart from synthetic terrain, the only
   footage through it is Resolume's 33 bundled demo clips, in the harness, for the
   release video and the default Sea Level. Whether a face or a crowd reads as a
@@ -453,7 +524,8 @@ by hand.
   argued, not measured on real 8-bit footage; and it is per pixel, so the look changes
   with raster (see the guard).
 - **Windows has only met Arena on software rendering**: v0.1.0's CI build in the
-  fleet gate on win-lab (Arena 7.27.1, llvmpipe). See the README's status.
+  fleet gate on win-lab (Arena 7.27.1, llvmpipe). See the README's status. v0.1.1 on
+  Windows: WINDOWS_PENDING.
 - **Not verified at 4K**, only benchmarked there.
 - **No OpenFX port.** Not required for 0.1.0. The browser demo has no audio, so
   its sea never rises; see *The browser demo*.
@@ -491,8 +563,49 @@ What the page does differently, all of it said on the page:
 Decided without asking, for the page: Sea Level's default is read from the
 current constructor (0.05, not the pre-release 0.2); `SeaDrive` is ported and
 fed silence rather than replaced by a constant, so the page does what the plugin
-does; and the presets are the page's own (the plugin ships none), expressed
-entirely in its parameters.
+does; and the presets are the page's own (the plugin had none when the page was
+made), expressed entirely in its parameters. The six Arena presets of v0.1.1 are not
+on the page.
+
+---
+
+## Arena-native presets
+
+From v0.1.1 SW Contour carries six presets for Resolume's own preset menu: Survey Sheet
+(the defaults), Blueprint, Night Relief, Shaded Relief, Ink Contours and Nautical Chart.
+There is no Preset control, so all six are Arena-only and none sets one.
+
+- **`presets/arena.json` is edited by hand.** Values are what Arena's REST API shows:
+  0..1 for the sliders, options by name, Index Every as its integer (5 in all six). Each
+  preset writes every control except `keep`: Height Source and Invert (the clip), Audio
+  (routing), Audio Band (the track), Mix and Arena's Opacity (the operator). The About
+  text and its buttons are never carried.
+- **`arena_presets.py build <worktree>`**, from
+  `~/Projects/infrastructure/stoatworks-backend/resolume-presets`, turns arena.json and
+  `presets/arena-schema.json` into `presets/arena/Video Effects/SW Contour/*.xml`. Commit
+  the XML; `cmake/ArenaPresets.cmake` compiles it in under ledger key `CN01`, so a build
+  needs nothing but CMake.
+- **`tools/verify.sh`'s "Arena presets" step** runs `build . --check` and fails if the XML
+  is stale. Without the backend checkout it skips loudly (`ARENA_PRESETS_KIT` points it
+  elsewhere).
+- **`arena-schema.json` comes from `arena_presets.py harvest`** against a running Arena
+  with the dev build installed. Redo it when a control is added, renamed or re-ranged.
+- **`check` and `shots` need Arena restarted** on the new build: it reads its preset
+  folder once, at startup.
+
+Traps, from the kit and from writing these:
+
+- **A preset's name is its file name**, and Arena drops commas from what it lists. `build`
+  refuses a comma.
+- **A preset renamed or dropped in a later release stays on users' disks**: the installer
+  never deletes. Keep these six names once v0.1.1 ships.
+- **Dependent controls.** Blueprint and Ink Contours turn the sea and its audio off
+  themselves (Sea Level, Audio Rise and Shore Width at 0). Shaded Relief turns Contours On
+  off, so its line settings do nothing. Azimuth, Altitude and Z Factor do nothing at
+  Hillshade 0, and Tint Strength nothing with Tint Mode Off. They're still written, so
+  turning the feature back on gives the preset's own setting, not the last one.
+- **Shaded Relief was retuned** after its first values went black on steep slopes; look at
+  a contact sheet before trusting a preset's numbers.
 
 ---
 

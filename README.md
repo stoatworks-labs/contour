@@ -4,10 +4,12 @@
 > (Anthropic), directed and reviewed by a human author. The map is measured rather than
 > asserted, by an offline harness that drives the plugin's own class in a headless GL context
 > and reads each claim back out of the picture, with sixteen negative controls that prove each
-> check can fail and one mutation of the shipped GLSL that two of them catch. It's **never been
-> loaded into Resolume on macOS**; on Windows it passed the fleet Arena gate. On macOS it's
-> loaded by [oxbow](https://github.com/stoatworks-labs/oxbow), which is a proper FFGL host but
-> isn't Resolume. The full rundown is under [Status](#status).
+> check can fail and one mutation of the shipped GLSL that two of them catch. On macOS,
+> **Resolume has only checked its presets**: in Arena 7.29 all six are listed and each recalls
+> exactly through Arena's REST API, and each was drawn there as a still, never watched moving.
+> Otherwise on macOS it's loaded by [oxbow](https://github.com/stoatworks-labs/oxbow), which is
+> a proper FFGL host but isn't Resolume. On Windows, v0.1.0 passed the fleet Arena gate; v0.1.1
+> on Windows: WINDOWS_PENDING. The full rundown is under [Status](#status).
 
 Your footage as a topographic map: an FFGL effect for [Resolume](https://resolume.com) Arena
 and Avenue that reads the picture's brightness as ground height and draws it the way a survey
@@ -110,9 +112,46 @@ With no audio routed the sea stays where Sea Level puts it. The onset detector i
 on the first frame and after every jump in the clock, so triggering a clip with the
 music already playing doesn't flood the map.
 
+## Presets in Resolume's preset menu
+
+From v0.1.1, Resolume's own preset menu (the dropdown at the top of the effect's panel) has
+six for SW Contour. Contour has no Preset control of its own, so all six live only in that
+menu:
+
+- **Survey Sheet**: the defaults. Brown contours, hill-shading and green-to-snow tints on cream
+  paper, over a pale sea.
+- **Blueprint**: white lines on blueprint blue, and nothing else: no shading, no tints, no sea.
+- **Night Relief**: pale blue lines and deep shading under a low sun on dark slate, over a
+  dark sea.
+- **Shaded Relief**: no contours at all. The hill-shading and strong colour bands carry the
+  shape.
+- **Ink Contours**: fine near-black lines, about twice as many, on white paper, with no
+  shading, tints or sea.
+- **Nautical Chart**: a high sea with a wide shoreline over strongly tinted land. Its Audio
+  Mode is Level, so the sea breathes with the loudness when audio is routed.
+
+There's nothing to install: the first time Arena or Avenue loads the effect, it writes them
+into `Documents/Resolume Arena/Presets/Video Effects/SW Contour/` (Avenue's own folder in
+Avenue) before Resolume reads that folder. Loaded anywhere but Resolume, it writes nothing.
+They set every other control, and leave Height Source, Invert, Audio, Audio Band, Mix and
+Arena's Opacity alone: those depend on the clip, the track and how you're mixing it. Contour
+only replaces a preset it wrote and you haven't changed: edit one and yours stays, delete one
+and it stays gone. Delete the `SW Contour` folder to get all six back, or set
+`STOATWORKS_ARENA_PRESETS=off` to stop it writing anything.
+
 ## Status
 
-**v0.1.0, 24 September 2026, and still early days.**
+**v0.1.1, and still early days.** v0.1.0 came out on 24 September 2026. v0.1.1 adds the presets
+above, and:
+
+- Contour hands Resolume's graphics state back exactly as it found it. Before, it could leave
+  Resolume's shader and texture bindings reset and the clear colour changed (on the first frame
+  and on every size change), and if Resolume left blending on, the map could come out wrong.
+- Creating the first Contour in a session no longer runs a shell command (about 8 ms) or touches
+  the disk. If your home folder's name had an apostrophe in it, the log was never written; now
+  it is. The log starts when the effect first initialises.
+- A few frames after the effect starts, the sea's audio surge no longer drops to nothing or
+  skips ahead by up to half a second.
 
 ### Measured offline, on macOS
 
@@ -133,7 +172,11 @@ it shows:
 | `--flat` | a plateau lying **exactly on a contour level**, with a noise floor whose smoothed slope is provably under the guard, draws **no ink at all**; without the guard it is a labyrinth covering a fifth of the plateau |
 | `--audio` | a constant loud spectrum from the first frame leaves the sea still (primed); an onset raises it by the stated half-range on that frame and drains it monotonically; Level puts it at 0.2 + 0.5 √v; the band routing and a 5 s scrub, each within one column of the ramp |
 | `--resize` | a resize mid-run keeps the audio drive; the elevation the first frame after it draws from matches a fresh instance's at the new size texel for texel, and the frame matches a fresh instance's to within float rounding — in every one of 4,157,044 values on this Mac's GPU, and within 2⁻²⁴ (against a derived bound of 2.4e-5) on Apple's software renderer, which doesn't repeat itself bit for bit |
-| offline | the ten control mappings against this README's statement; the detector's gain and its releases measured from its output; a six-day millisecond clock drives the sea as a fresh one does; names within 16 characters |
+| `--glstate` | from v0.1.1: a host state as far from the default as a host could make it (its own framebuffers, program, vertex array, textures on three units with a fourth active, blending, scissor, culling, odd alignments) reads back **unchanged** after InitGL, five frames that allocate and reallocate, and DeInitGL, on the GPU and the software renderer; three frames drawn under the host's blending are byte-identical to three drawn under a clean state. v0.1.0 changed 38 state items and 230,187 of 230,400 bytes |
+| `--diag` | from v0.1.1: the first constructor takes tens of microseconds and touches no disk; the log folder is made without a shell, even through a quote in its path, and the log line reaches it. v0.1.0's constructor took 7.8 ms and, with a quote in the path, wrote no log |
+| `--repeat 3` | from v0.1.1: 40 frames of the card, each drawn three times at one host time as Resolume does for its preview and output, are byte-identical to the same 40 drawn once |
+| offline | the ten control mappings against this README's statement; the detector's gain and its releases measured from its output; a six-day millisecond clock drives the sea as a fresh one does; from v0.1.1, a millisecond clock voted in, as Resolume's is, changes over from the wall clock in one frame's step with no false jump, a quarter-second ahead and at Resolume's own ~499 million ms; names within 16 characters |
+| Arena presets | from v0.1.1: the preset XML compiled into the plugin is exactly what `presets/arena.json` says |
 | `--negative` | sixteen perturbed models — no division by the slope, no guard, the light from the south, Z Factor ignored, levels half a step off, the interval 3% wide, index contours off by one, the sea too low, the shoreline half a pixel uphill, an unprimed detector, a detector reset on resize, stale buffers after a resize, a float clock — each **fails** its check |
 | mutation | one character of the shipped GLSL (the stroke's coverage, `d - 0.5` → `d - 0.4`) was caught by `--width` and `--sea`, then reverted |
 | `tools/sweep.py` | all **30** controls measurably change the picture |
@@ -148,20 +191,25 @@ shared with other work). At the most Smooth (σ 16, 97 taps an axis) it's **0.32
 
 ### Not established
 
-It's **never been loaded into Resolume on macOS**. Everything above was compiled,
-rendered and measured offline against the plugin's own class in a headless CGL context,
-plus an `oxbow` load. I haven't tested how it looks on real footage beyond Resolume's
-bundled demo clips (put through the harness for the release video), how the 30 controls
-read in Arena's inspector, or what Resolume's FFT bins actually carry.
+On macOS, **Resolume has only checked the presets.** v0.1.1 was loaded in Arena 7.29 on
+macOS, and every one of the six presets is listed under SW Contour and recalls exactly the
+values `presets/arena.json` asks for, read back through Arena's REST API. Each was drawn there
+as a still; none was watched moving. Everything else above was compiled, rendered and measured
+offline against the plugin's own class in a headless CGL context, plus an `oxbow` load. I
+haven't tested how it looks on real footage beyond Resolume's bundled demo clips (put through
+the harness for the release video), how the 30 controls read in Arena's inspector, or what
+Resolume's FFT bins actually carry.
 
 On Windows, v0.1.0's CI build passed the fleet Arena gate 9 of 9 on win-lab (Resolume
 Arena 7.27.1, Mesa llvmpipe, no GPU, 2026-09-24): it loads from Extra Effects, registers
 as `SW Contour` / `CN01` / effect, all 37 host controls match the declaration, every
 control but the four audio ones moves the picture, it renders and Arena's log stays
 clean. The audio controls were skipped, because win-lab doesn't have a sound device.
-Software rendering tells you nothing about a GPU or about speed.
+Software rendering tells you nothing about a GPU or about speed. v0.1.1 on Windows:
+WINDOWS_PENDING.
 
-There's no OpenFX port and there are no factory presets; neither was in scope for 0.1.0.
+There's no OpenFX port, and no Preset control of its own: the six presets are in Resolume's
+own menu only.
 There's a [user guide](https://stoatworks-labs.com/software/contour/guide/). The
 [browser demo](https://contour-demo.stoatworks-labs.com/) runs the plugin's own shaders
 with its conversions ported to JavaScript. A browser page has no Resolume audio, so the
@@ -193,8 +241,11 @@ The offline harness renders the plugin's own class headless:
 ./build/cntest --count --spacing --width               # each claim, measured
 ./build/cntest --hillshade --sea --index --flat
 ./build/cntest --audio --resize
+./build/cntest --glstate                               # the host's GL state handed back
+./build/cntest --out /tmp/f.png --repeat 3             # each frame drawn three times, as Resolume does
 ./build/cntest --negative                              # and the checks can fail
 ./build/cntest --offline                               # what needs no GL (CI)
+./build/cntest --diag                                  # alone: the constructor touches no disk
 ./build/cntest --bench                                 # 720p, 1080p and 4K
 python3 tools/sweep.py                                 # no control is silently dead
 tools/verify.sh                                        # all of it, on a fresh universal build
@@ -209,6 +260,11 @@ ffmpeg -i in.mov -f rawvideo -pix_fmt rgba - \
   | ./build/cntest --pipe --size 1920x1080 --script cues.txt \
   | ffmpeg -f rawvideo -pix_fmt rgba -s 1920x1080 -r 60 -i - out.mov
 ```
+
+The presets in Resolume's menu are written down by hand in `presets/arena.json`.
+`arena_presets.py build .`, from the fleet's preset kit (stoatworks-backend/resolume-presets),
+turns that into the XML under `presets/arena/`, which is committed and compiled into the
+plugin, and `tools/verify.sh` checks the XML is still what the JSON says.
 
 See [`CLAUDE.md`](CLAUDE.md) for the full command reference and
 [`AGENTS.md`](AGENTS.md) for the model and the traps.

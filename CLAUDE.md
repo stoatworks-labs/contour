@@ -21,6 +21,8 @@ edge slope or the audio detector.
   (0..1 for sliders, the element index for options, the real integer for Index Every)
 - List parameters, kinds, defaults and ranges: `./build/cntest --list`
 - The exact GLSL the plugin compiles: `./build/cntest --dump-shaders DIR`
+- Draw every frame N times at one host time, as Resolume does for preview and output:
+  `--repeat N` (with `--out`; the picture must not change)
 - Footage through the real shaders — **`--pipe`**, raw RGBA frames in, raw RGBA frames
   out, with `--size WxH`, `--fps N` (frame n is clocked at n / fps, default 60; only the
   audio drive reads the clock) and an optional `--script` of `frame Parameter Name value`
@@ -36,7 +38,9 @@ edge slope or the audio detector.
 ## Verify
 - Everything: `tools/verify.sh` (fresh universal build + glslc + a reserved-word scan +
   the offline checks + every rendered check at 320x180 AND 1280x720, and at 320x180 on
-  Apple's software renderer + the --pipe contract + the sweep + the bundle, ~35 s)
+  Apple's software renderer + the host step (`--glstate` on both renderers, `--diag`,
+  once against `--repeat 3`) + the --pipe contract + the sweep + the bundle + the Arena
+  presets, ~35 s)
 - Contours crossed along a ramp, exactly: `./build/cntest --count`
 - Isolines interval / g apart, whole-pixel and fractional: `./build/cntest --spacing`
 - One pen width on slopes spanning 8:1 (the headline): `./build/cntest --width`
@@ -52,16 +56,42 @@ edge slope or the audio detector.
 - **What CI renders on:** add `--software` to any rendered check. A GitHub macOS runner
   is a VM with no accelerated OpenGL, so its context is Apple's software renderer, whose
   last bits are not this Mac's GPU's
+- The host's GL state handed back as found, after InitGL, five allocating frames and
+  DeInitGL, and a host's blending kept out of the picture: `./build/cntest --glstate`
+  (a rendered check; add `--software` for CI's renderer)
 - The checks can fail: `./build/cntest --negative`; one perturbation verbosely:
   `./build/cntest --width --perturb 1` (bits in `Controls.h`, `contour::perturb`)
 - No GL (what CI runs): `./build/cntest --offline` = `--controls --detector --clock --names`
-  and their negative controls
+  and their negative controls, 14 checks (`--clock` is three: the six-day clock, and a
+  millisecond clock voted in a quarter-second ahead and at Resolume's ~499M ms)
+- The constructor touches no disk; the log folder made with mkdir(2) through a quote:
+  `./build/cntest --diag`. **Alone**, in its own process, never with other checks: it has
+  to reach the log's set-up first. CI runs it as its own step
 - Every rendered check takes `--size WxH`; CI runs them at 320x180 with `--allow-no-gl`
 - Shaders through glslc: `tools/check-shaders.sh build/cntest`
 - No dead controls: `python3 tools/sweep.py` (`--size WxH`, `--jobs N`)
 - Render cost: `./build/cntest --bench` (best of three, defaults and Smooth 1)
 - What a host sees: `~/Projects/resolume/oxbow/build/oxbow probe build-universal/Contour.bundle`
 - The demo's shaders are still the plugin's: `python3 demo/tools/check_shaders.py`
+- The Arena presets' XML is current: verify.sh's "Arena presets" step, which runs
+  `arena_presets.py build . --check` (kit path overridable with `ARENA_PRESETS_KIT`;
+  skipped loudly without the backend checkout)
+
+## Arena presets
+- Six, Arena-only (no Preset control): Survey Sheet, Blueprint, Night Relief, Shaded
+  Relief, Ink Contours, Nautical Chart. Ledger key `CN01`.
+- `presets/arena.json` is **edited by hand**: values as Arena's REST API shows them
+  (0..1 for sliders, options by name, Index Every as its integer). `keep` = Height
+  Source, Invert, Audio, Audio Band, Mix, Opacity; every other control is written.
+- Then `python3 ~/Projects/infrastructure/stoatworks-backend/resolume-presets/arena_presets.py build <worktree>`
+  writes `presets/arena/**.xml`. Commit the XML: the build only embeds it
+  (`cmake/ArenaPresets.cmake`). verify.sh's "Arena presets" step fails if it's stale.
+- `presets/arena-schema.json` is `arena_presets.py harvest`, against a running Arena;
+  redo it when a control changes. `check` and `shots` need Arena restarted on the new
+  build (it reads the preset folder once, at startup).
+- `source/ArenaPresets.{h,cpp}` and `cmake/ArenaPresets.cmake` are vendored by the kit's
+  `sync.sh`; edit the master. The constructor calls `installBundled`, which writes only
+  inside Arena/Avenue, once per process.
 
 ## Notes
 - **A line is drawn from its distance on the page**, `|h - level| / |grad h|` in pixels,
@@ -78,7 +108,17 @@ edge slope or the audio detector.
 - **The harness never re-types the plugin.** Control mappings, the hillshade (in its
   zenith/slope/aspect form) and the audio laws are stated in `cntest` from the README.
 - **The only state across frames is `SeaDrive`** (CPU): primed on the first frame and on
-  every clock jump; carried across a resize untouched.
+  every clock jump; carried across a resize untouched. It steps by elapsed time, so a
+  repeat draw at one host time changes nothing (`--repeat 3` in verify).
+- **`HostGLState`** (in `Contour.cpp`) wraps InitGL, ProcessOpenGL and DeInitGL: the
+  scoped helpers hand back zeros, so the guard saves the host's state and puts it back,
+  and turns blending, depth, culling and scissor off for the passes. It makes unit 0
+  active first: allocations bind on the active unit, and the host's unit-3 texture was
+  being cleared.
+- **The clock's change-over steps by the host's own delta**, never across the wall and
+  host clocks: across them, Resolume's ~499M ms origin always reads as a jump.
+- **The constructor touches no disk.** `diag::init()` runs in InitGL. The one exception
+  is by design: inside Arena/Avenue the first constructor writes the bundled presets.
 - **`Perturb` bits are test hooks**, always 0 in the plugin.
 - **Parameter names must be unique and ≤ 16 characters** — `--set`, the sweep and hosts
   find them by name. The colour triples are `Line Colour`/`Line_Green`/`Line_Blue` etc.
@@ -94,12 +134,15 @@ edge slope or the audio detector.
 - FFGL id is `CN01`, display name `SW Contour`.
 
 ## Not done yet
-- **Never loaded into Resolume on macOS.** Everything numeric is measured offline on
-  macOS, plus an `oxbow` load. On Windows, v0.1.0's CI build met Arena 7.27.1 in the
-  fleet gate on win-lab (software rendering); see the README's status.
+- **On macOS, Resolume has only checked the presets**: v0.1.1 in Arena 7.29, every
+  preset listed and recalled exactly through REST (`arena_presets.py check`), and drawn
+  as stills, not checked moving. Everything numeric is measured offline on macOS, plus
+  an `oxbow` load. On Windows, v0.1.0's CI build met Arena 7.27.1 in the fleet gate on
+  win-lab (software rendering); see the README's status. v0.1.1 on Windows:
+  WINDOWS_PENDING.
 - Never seen on real footage beyond Resolume's bundled demo clips (through the harness);
   otherwise only synthetic terrain.
-- No OpenFX port, no factory presets.
+- No OpenFX port, no Preset control (the presets are Arena-only).
 - **The browser demo's CPU half is a port**: the conversions, blur weights, light vector and `SeaDrive` are a hand port of `Controls.cpp`, `Contour.cpp` and `Audio.cpp`, and nothing checks it; the page has no audio, so the sea never rises there.
 - `StoatworksAbout.h` and `ATTRIBUTIONS.md` are generated by stoatworks-backend's
   sync-about.py and sync-attributions.py; edit them there.

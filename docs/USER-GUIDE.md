@@ -16,7 +16,7 @@ raised from 0.05 to 0.2, rendered by the offline harness rather than captured fr
 card also carries its own synthetic bass pulse, which lifts the sea further into the valleys and
 turns the hollow into a lake.*
 
-> **Before you rely on this:** released at **v0.1.0**, and still early days. The map is measured
+> **Before you rely on this:** released at **v0.1.1**, and still early days. The map is measured
 > rather than asserted, by a harness that drives the plugin's own class and reads each claim back
 > out of the picture, at two resolutions: five brightness ramps cross **exactly** the stated
 > number of contours, from 20 to 150; lines 8, 12 and 16 px apart land exactly where the slope
@@ -27,12 +27,15 @@ turns the hollow into a lake.*
 > are on the wrong side of the waterline; a noisy plateau lying exactly on a contour level draws
 > no ink at all;
 > and sixteen versions of the model, broken on purpose, each fail the check built for them.
-> All 30 controls are shown to change the picture. It's **never been loaded into Resolume on
-> macOS**. On a Mac the one host it's run in is the fleet's own test host, `oxbow`, for 120 frames.
+> All 30 controls are shown to change the picture. On a Mac, **Resolume has only checked its
+> presets**: in Arena 7.29 all six are listed, each one gives exactly the values it should, and
+> each was drawn there as a still, but none has been watched moving. Otherwise the one host it's
+> run in on a Mac is the fleet's own test host, `oxbow`, for 120 frames.
 > On Windows, a build of v0.1.0 loads, registers and renders in Resolume Arena 7.27.1, with every
 > control matching what the plugin declares. That was on software rendering, so it says nothing
 > about a GPU. The four audio controls couldn't be tested there, because that machine has no
-> sound device; every other control was shown moving the picture.
+> sound device; every other control was shown moving the picture. v0.1.1 on Windows:
+> WINDOWS_PENDING.
 > Try it on a spare layer before you put it in a show.
 >
 > This codebase was created with AI assistance, directed and reviewed by a human author.
@@ -111,10 +114,42 @@ Then:
    instead, and try **Full Range** on Audio Band.
 4. **A plain line drawing.** **Tint Mode → Off**, **Hillshade → 0**, **Sea Level → 0** and
    **Audio Rise → 0**: brown contours on cream paper and nothing else. Change **Line Colour**
-   and **Paper Colour** for white on blueprint blue.
+   and **Paper Colour** for white on blueprint blue. The **Blueprint** and **Ink Contours**
+   presets are both versions of this.
 5. **A shaded relief with no lines.** **Contours On** off. The hill-shade and the colour bands
-   carry the shape on their own.
+   carry the shape on their own. The **Shaded Relief** preset does this.
 6. **Over the clip.** Bring **Mix** down to lay the map over the picture it was made from.
+
+---
+
+## Presets in Resolume's preset menu
+
+From v0.1.1, Resolume's own preset menu, the dropdown at the top of the effect's panel, has six
+for SW Contour. Contour has no Preset control of its own, so all six live only in that menu:
+
+- **Survey Sheet**: the defaults. Brown contours, hill-shading and green-to-snow tints on cream
+  paper, over a pale sea.
+- **Blueprint**: white lines on blueprint blue, and nothing else. No shading, no tints, and the
+  sea and its audio turned off.
+- **Night Relief**: pale blue lines and deep shading under a low sun on dark slate, over a dark
+  sea.
+- **Shaded Relief**: Contours On off, so the hill-shading and strong colour bands carry the
+  shape on their own. Its line settings do nothing until you turn the contours back on.
+- **Ink Contours**: fine near-black lines, about twice as many, on white paper. No shading, no
+  tints, and the sea and its audio turned off.
+- **Nautical Chart**: a high sea with a wide shoreline over strongly tinted land. Audio Mode is
+  on **Level**, so with audio routed the sea breathes with the loudness rather than surging on
+  a hit.
+
+There's nothing to install. The first time Arena or Avenue loads the effect, it writes them into
+`Documents/Resolume Arena/Presets/Video Effects/SW Contour/` (Avenue's own folder in Avenue)
+before Resolume reads that folder, so they're there on the first launch. Loaded anywhere but
+Resolume, it writes nothing. Each preset sets every other control, and leaves **Height Source**,
+**Invert**, **Audio**, **Audio Band**, **Mix** and Arena's own **Opacity** where you put them: the
+first two depend on the clip, the next two on what's routed and the track, and the last two on
+how you're mixing it. Contour only replaces a preset it wrote and you haven't changed: edit one
+and yours stays, delete one and it stays gone. Delete the whole `SW Contour` folder to get all
+six back. Set `STOATWORKS_ARENA_PRESETS=off` to stop it writing anything.
 
 ---
 
@@ -130,6 +165,13 @@ fps and at 60. The first frame the effect renders, and the first frame after the
 stall), is taken as the starting point rather than as a hit, so loading the effect with music
 already playing doesn't flood the map. A change of composition resolution leaves the drive
 alone.
+
+Resolume draws each frame more than once, for the preview and the output. The drive is stepped by
+the time that has passed, so a second draw at the same moment changes nothing, and the preview
+and the output show the same sea. A few frames after the effect starts, Contour works out whether
+Resolume's clock counts seconds or milliseconds and switches over to it. Before v0.1.1 that
+switch could make a surge drop to nothing or skip ahead by up to half a second; now it steps by
+one frame like any other.
 
 ---
 
@@ -339,6 +381,10 @@ Once a frame:
 The sea's level is worked out on the CPU from the spectrum before the frame is drawn, and it's
 the only thing carried from one frame to the next.
 
+From v0.1.1 Contour hands Resolume's graphics state back exactly as it found it, and draws its
+passes with blending off whatever Resolume left on. Before, it could leave Resolume's shader and
+texture bindings reset and its clear colour changed, and a host's blending could get into the map.
+
 ---
 
 ## Performance
@@ -406,17 +452,20 @@ macOS    ~/Library/Logs/contour/contour.YYYY-MM-DD.log
 Windows  %LOCALAPPDATA%\contour\logs\contour.YYYY-MM-DD.log
 ```
 
-It records when the plugin loaded, the GL vendor, renderer and version, which of the three
-shaders failed if one did, a buffer that couldn't be allocated and at what size, and at frame
-60 the host's clock and the unit the plugin has taken it to be in.
+From v0.1.1 the log starts when the effect first initialises its graphics, not when Resolume
+creates it. It records the build, the GL vendor, renderer and version, which of the three shaders failed if one did, a buffer that
+couldn't be allocated and at what size, and at frame 60 the host's clock and the unit the
+plugin has taken it to be in. Before v0.1.1, a home folder with an apostrophe in its name meant
+no log was written at all; now it is.
 
 ---
 
 ## Known limits
 
-- **Never loaded into Resolume on macOS**, and on Windows only the fleet's Arena gate has driven
-  the controls in a host. How the eight groups, the four dropdowns, Index Every, the colour
-  triples and the audio picker present in the inspector is untested.
+- **On macOS, Resolume has only checked the presets** (Arena 7.29: listed, recalled exactly, and
+  drawn as stills), and on Windows only the fleet's Arena gate has driven the controls in a host,
+  for v0.1.0. v0.1.1 on Windows: WINDOWS_PENDING. How the eight groups, the four dropdowns,
+  Index Every, the colour triples and the audio picker present in the inspector is untested.
 - **Only seen on Resolume's demo clips.** Apart from synthetic terrain, the only footage through
   it is Resolume's 33 bundled demo clips, in the offline harness, for the release video and to
   set the default Sea Level. Whether a face or a crowd reads as a landscape, and how much Smooth
@@ -435,7 +484,8 @@ shaders failed if one did, a buffer that couldn't be allocated and at what size,
 - **Not checked at 4K**, only timed there.
 - **The output is opaque**; the clip's alpha doesn't pass through at Mix 1.
 - **Never run on Intel**, although the macOS build contains an Intel slice.
-- **No presets** and no OpenFX version.
+- **No Preset control** of its own, and no OpenFX version. The six presets are in Resolume's own
+  menu only (see *Presets in Resolume's preset menu*).
 - **There's a browser demo** at [contour-demo.stoatworks-labs.com](https://contour-demo.stoatworks-labs.com).
   It's a port to a web page rather than the plugin: the shaders run in WebGL2 and any CPU
   half is rewritten in JavaScript. The page lists what it doesn't reproduce.
